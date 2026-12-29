@@ -1,6 +1,14 @@
+import logging
+
 from fastapi import FastAPI
 
 from backend.app.api.router import router
+
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logging.getLogger("backend").setLevel(logging.INFO)
 
 app = FastAPI(
     title="AI Learning Project API",

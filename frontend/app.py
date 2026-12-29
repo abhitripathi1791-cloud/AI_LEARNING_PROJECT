@@ -1,7 +1,7 @@
 import json
 import os
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 import streamlit as st
 
@@ -27,4 +27,43 @@ try:
 except URLError as error:
     st.error(f"Could not connect to the API: {error}")
 
-st.info("The chatbot and other AI features will be added in later milestones.")
+st.subheader("AI Chat")
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+if prompt := st.chat_input("Send a message"):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    payload = json.dumps(
+        {"messages": st.session_state.messages[-20:]}
+    ).encode("utf-8")
+    request = Request(
+        f"{api_base_url}/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=90) as response:
+            result = json.load(response)
+        reply = result["reply"]
+        st.session_state.messages.append(
+            {"role": "assistant", "content": reply}
+        )
+        with st.chat_message("assistant"):
+            st.markdown(reply)
+    except HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(body)["detail"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            detail = error.reason
+        st.error(f"Chat request failed ({error.code}): {detail}")
+    except URLError as error:
+        st.error(f"Could not connect to the API: {error}")
