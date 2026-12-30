@@ -1,11 +1,29 @@
-import json
 import os
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
+import requests
 import streamlit as st
 
 api_base_url = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
+def _show_request_error(action: str, error: requests.RequestException) -> None:
+    response = error.response
+    if response is None:
+        st.error(f"{action}: {error}")
+        return
+
+    try:
+        payload = response.json()
+    except ValueError:
+        detail = response.text or response.reason
+    else:
+        detail = (
+            payload.get("detail", response.text)
+            if isinstance(payload, dict)
+            else response.text
+        )
+    st.error(f"{action} (HTTP {response.status_code}): {detail}")
+
 
 st.set_page_config(page_title="AI Learning Project")
 st.title("AI Learning Project")
@@ -18,15 +36,113 @@ st.subheader("Backend connection")
 st.caption(f"API: {api_base_url}")
 
 try:
-    with urlopen(f"{api_base_url}/health", timeout=5) as response:
-        health = json.load(response)
+    health_response = requests.get(f"{api_base_url}/health", timeout=5)
+    health_response.raise_for_status()
+    health = health_response.json()
     if health.get("status") == "ok":
         st.success("FastAPI backend is available.")
     else:
         st.error(f"Unexpected health response: {health}")
-except URLError as error:
-    st.error(f"Could not connect to the API: {error}")
+except requests.RequestException as error:
+    _show_request_error("Could not check the API health", error)
 
+st.subheader("Document Q&A")
+uploaded_file = st.file_uploader(
+    "Upload a UTF-8 text or Markdown document",
+    type=["txt", "md"],
+)
+if st.button("Upload and index", disabled=uploaded_file is None):
+    if uploaded_file is not None:
+        try:
+            response = requests.post(
+                f"{api_base_url}/documents",
+                files={
+                    "file": (
+                        uploaded_file.name,
+                        uploaded_file.getvalue(),
+                        uploaded_file.type or "application/octet-stream",
+                    )
+                },
+                timeout=120,
+            )
+            response.raise_for_status()
+        except requests.RequestException as error:
+            _show_request_error("Could not upload the document", error)
+        else:
+            document = response.json()
+            st.success(
+                f"Indexed {document['filename']} "
+                f"({document['chunk_count']} text chunks)."
+            )
+            st.rerun()
+
+try:
+    documents_response = requests.get(f"{api_base_url}/documents", timeout=10)
+    documents_response.raise_for_status()
+    documents = documents_response.json()
+except requests.RequestException as error:
+    _show_request_error("Could not load documents", error)
+    documents = []
+
+if documents:
+    selected_document = st.selectbox(
+        "Choose a document",
+        documents,
+        format_func=lambda document: (
+            f"{document['filename']} ({document['chunk_count']} chunks)"
+        ),
+    )
+    with st.form("document-question-form"):
+        question = st.text_input("Ask a question about this document")
+        question_submitted = st.form_submit_button("Ask")
+
+    if question_submitted:
+        if not question.strip():
+            st.error("Enter a question first.")
+        else:
+            try:
+                answer_response = requests.post(
+                    f"{api_base_url}/documents/"
+                    f"{selected_document['document_id']}/questions",
+                    json={"question": question},
+                    timeout=90,
+                )
+                answer_response.raise_for_status()
+                answer_result = answer_response.json()
+            except requests.RequestException as error:
+                _show_request_error("Could not answer the question", error)
+            else:
+                st.markdown(answer_result["answer"])
+                with st.expander("Retrieved sources"):
+                    if not answer_result["sources"]:
+                        st.write("No relevant sources were found.")
+                    for source in answer_result["sources"]:
+                        st.markdown(
+                            f"{source['reference']} **{source['filename']}** "
+                            f"(chunk {source['chunk_index'] + 1}, "
+                            f"similarity {source['score']:.3f})"
+                        )
+                        st.text(source["excerpt"])
+
+    confirm_delete = st.checkbox(
+        f"Confirm permanent deletion of {selected_document['filename']}"
+    )
+    if st.button("Delete selected document", disabled=not confirm_delete):
+        try:
+            delete_response = requests.delete(
+                f"{api_base_url}/documents/{selected_document['document_id']}",
+                timeout=10,
+            )
+            delete_response.raise_for_status()
+        except requests.RequestException as error:
+            _show_request_error("Could not delete the document", error)
+        else:
+            st.success("Document and its indexed chunks were deleted.")
+            st.rerun()
+else:
+    st.info("Upload a .txt or .md document to start asking questions.")
+
+st.divider()
 st.subheader("AI Chat")
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -40,30 +156,19 @@ if prompt := st.chat_input("Send a message"):
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    payload = json.dumps(
-        {"messages": st.session_state.messages[-20:]}
-    ).encode("utf-8")
-    request = Request(
-        f"{api_base_url}/chat",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     try:
-        with urlopen(request, timeout=90) as response:
-            result = json.load(response)
-        reply = result["reply"]
+        response = requests.post(
+            f"{api_base_url}/chat",
+            json={"messages": st.session_state.messages[-20:]},
+            timeout=90,
+        )
+        response.raise_for_status()
+        reply = response.json()["reply"]
+    except requests.RequestException as error:
+        _show_request_error("Chat request failed", error)
+    else:
         st.session_state.messages.append(
             {"role": "assistant", "content": reply}
         )
         with st.chat_message("assistant"):
             st.markdown(reply)
-    except HTTPError as error:
-        body = error.read().decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(body)["detail"]
-        except (json.JSONDecodeError, KeyError, TypeError):
-            detail = error.reason
-        st.error(f"Chat request failed ({error.code}): {detail}")
-    except URLError as error:
-        st.error(f"Could not connect to the API: {error}")

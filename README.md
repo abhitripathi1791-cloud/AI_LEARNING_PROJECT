@@ -5,9 +5,10 @@ The planned features are an AI chatbot, document upload and RAG, bounded AI
 agents, a machine-learning demo, multimodal input, and a FastAPI + Streamlit
 application that can be containerized and deployed.
 
-The project is being built incrementally. The starter includes a FastAPI
-backend and Streamlit frontend with an OpenAI-powered chatbot. Later milestones
-will add document RAG, bounded agents, machine learning, and multimodal input.
+The project is being built incrementally. The starter includes an
+OpenAI-powered chatbot and document Q&A using retrieval-augmented generation
+(RAG). Later milestones will add bounded agents, machine learning, and
+multimodal input.
 
 See [AI_LEARNING_PROJECT_PLAN.md](AI_LEARNING_PROJECT_PLAN.md) for the full
 architecture, milestones, and definition of done.
@@ -50,8 +51,9 @@ Before starting the API, configure your OpenAI key in its terminal:
 $env:OPENAI_API_KEY = "your-openai-api-key"
 ```
 
-Optionally set `OPENAI_MODEL` there too; it defaults to `gpt-4o-mini`.
-OpenAI API usage may incur charges.
+Optionally set `OPENAI_MODEL` and `OPENAI_EMBEDDING_MODEL` there; they default
+to `gpt-4o-mini` and `text-embedding-3-small`. Chat and embedding API usage may
+incur charges.
 
 Start the API in that terminal:
 
@@ -69,6 +71,25 @@ Open the Streamlit URL printed in the terminal. The API health endpoint is
 available at <http://127.0.0.1:8000/health>, and its interactive API docs are
 at <http://127.0.0.1:8000/docs>. Chat history is held in the Streamlit session
 and the latest 20 messages are sent to the API for each reply.
+
+## Document Q&A (RAG)
+
+The first RAG version accepts UTF-8 `.txt` and `.md` files up to 512 KiB.
+FastAPI validates each upload, splits its text into overlapping chunks, gets
+OpenAI embeddings, and stores the original file plus its chunks and vectors
+locally. Questions retrieve the three most similar chunks and ask the chat
+model to answer using those excerpts, with numbered source references.
+
+- `POST /documents` uploads and indexes a document.
+- `GET /documents` lists indexed documents.
+- `POST /documents/{document_id}/questions` asks about one document.
+- `DELETE /documents/{document_id}` removes a document and its index.
+
+For local runs, the SQLite index is `data/rag.sqlite3` and original uploads are
+in `data/uploads/`; both are ignored by Git. Docker Compose stores them in its
+`rag-data` named volume, which remains after `docker compose down` unless the
+volume is explicitly removed. The local demo has no authentication and is
+intended for one user; do not expose it publicly with private documents.
 
 The frontend reads `API_BASE_URL` and defaults to `http://127.0.0.1:8000`.
 To override it in PowerShell, set `$env:API_BASE_URL` before starting
@@ -114,7 +135,7 @@ pytest
 - [x] Local Docker Compose setup
 - [x] Health endpoint test
 - [x] OpenAI-backed chatbot and model provider integration
-- [ ] Document upload and RAG
+- [x] TXT/Markdown document upload, local vector search, and cited RAG answers
 - [ ] Bounded AI agents
 - [ ] Machine-learning demonstration
 - [ ] Multimodal input

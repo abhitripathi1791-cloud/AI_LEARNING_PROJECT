@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
+from backend.app.api.documents import router as documents_router
 from backend.app.api.router import router
 
 logging.basicConfig(
@@ -16,3 +17,4 @@ app = FastAPI(
     version="0.1.0",
 )
 app.include_router(router)
+app.include_router(documents_router)

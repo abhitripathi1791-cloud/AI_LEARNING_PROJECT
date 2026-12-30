@@ -19,9 +19,13 @@ class StubChatService:
     def __init__(self, reply: str = "Hello from the test model.") -> None:
         self.reply_text = reply
         self.received_messages: list[ChatMessage] = []
+        self.system_prompt: str | None = None
 
-    def reply(self, messages: Sequence[ChatMessage]) -> str:
+    def reply(
+        self, messages: Sequence[ChatMessage], system_prompt: str | None = None
+    ) -> str:
         self.received_messages = list(messages)
+        self.system_prompt = system_prompt
         return self.reply_text
 
 
@@ -118,7 +122,9 @@ def test_chat_endpoint_reports_service_errors(
     override_chat_service, service_error: Exception, expected_status: int
 ) -> None:
     class ErrorChatService:
-        def reply(self, messages: Sequence[ChatMessage]) -> str:
+        def reply(
+            self, _messages: Sequence[ChatMessage], _system_prompt: str | None = None
+        ) -> str:
             raise service_error
 
     override_chat_service(ErrorChatService())

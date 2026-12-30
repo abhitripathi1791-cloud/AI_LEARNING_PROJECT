@@ -3,7 +3,7 @@ import os
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from backend.app.api.schemas import ChatMessage, ChatRequest, ChatResponse
+from backend.app.api.schemas import ChatRequest, ChatResponse
 from backend.app.services.chat import (
     ChatConfigurationError,
     ChatProviderError,

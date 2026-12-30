@@ -94,20 +94,21 @@ provider credentials.
 
 ### Phase 2 — Document upload and RAG
 
-1. Set limits for allowed file types and sizes; validate files on the server.
-2. Store the original file and metadata, then extract text with format-specific
-   parsers.
+1. Start with UTF-8 TXT/Markdown uploads and server-side file/size validation;
+   add PDF parsing after the first end-to-end slice works.
+2. Store original files locally and keep document metadata, chunks, and
+   embeddings in a persistent SQLite index for the first single-user version.
 3. Split extracted text into overlapping chunks and retain source metadata
-   (document, page or section, and chunk).
-4. Create embeddings and save vectors in the selected vector index.
-5. Implement retrieval with per-user/document scoping, a configurable top-k,
-   and similarity filtering.
-6. Construct grounded answers from retrieved passages and include citations
-   that link back to document/page metadata.
-7. Add upload, processing status, document listing/deletion, and question
-   flows to Streamlit.
-8. Test parsing, chunk metadata, retrieval scoping, citations, and failure
-   paths with small fixtures and fake embeddings/model clients.
+   (document and chunk).
+4. Create embeddings with the configured embedding model and save vectors in
+   the index.
+5. Retrieve a bounded top-k of chunks by cosine similarity, scoped to the
+   selected document.
+6. Ask the chat model to answer only from retrieved passages and return
+   numbered source citations and excerpts.
+7. Add upload, document listing/deletion, and question flows to Streamlit.
+8. Test parsing, chunk metadata, retrieval, citations, persistence, and
+   failure paths with fixtures and fake embeddings/model clients.
 
 **Exit check:** questions can be answered from an uploaded sample document,
 with relevant source citations and no access to another user's documents.

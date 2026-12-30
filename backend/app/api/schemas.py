@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -28,3 +29,35 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+
+
+class DocumentResponse(BaseModel):
+    document_id: str
+    filename: str
+    chunk_count: int
+    created_at: datetime
+
+
+class DocumentQuestionRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("question")
+    @classmethod
+    def question_must_not_be_blank(cls, value: str) -> str:
+        question = value.strip()
+        if not question:
+            raise ValueError("Question cannot be blank.")
+        return question
+
+
+class SourceCitation(BaseModel):
+    reference: str
+    filename: str
+    chunk_index: int
+    score: float
+    excerpt: str
+
+
+class DocumentQuestionResponse(BaseModel):
+    answer: str
+    sources: list[SourceCitation]

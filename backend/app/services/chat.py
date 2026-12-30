@@ -20,11 +20,15 @@ class ChatProviderError(RuntimeError):
 
 
 class ChatService(Protocol):
-    def reply(self, messages: Sequence[ChatMessage]) -> str: ...
+    def reply(
+        self, messages: Sequence[ChatMessage], system_prompt: str | None = None
+    ) -> str: ...
 
 
 class OpenAIChatService:
-    def reply(self, messages: Sequence[ChatMessage]) -> str:
+    def reply(
+        self, messages: Sequence[ChatMessage], system_prompt: str | None = None
+    ) -> str:
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             logger.error("OpenAI chat unavailable: OPENAI_API_KEY is not configured")
@@ -40,13 +44,19 @@ class OpenAIChatService:
             len(messages),
         )
         try:
+            provider_messages = []
+            if system_prompt:
+                provider_messages.append(
+                    {"role": "system", "content": system_prompt}
+                )
+            provider_messages.extend(
+                {"role": message.role, "content": message.content}
+                for message in messages
+            )
             with OpenAI(api_key=api_key) as client:
                 completion = client.chat.completions.create(
                     model=model,
-                    messages=[
-                        {"role": message.role, "content": message.content}
-                        for message in messages
-                    ],
+                    messages=provider_messages,
                     max_completion_tokens=500,
                 )
         except OpenAIError as error:
