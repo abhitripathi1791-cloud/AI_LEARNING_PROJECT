@@ -61,3 +61,28 @@ class SourceCitation(BaseModel):
 class DocumentQuestionResponse(BaseModel):
     answer: str
     sources: list[SourceCitation]
+
+
+class AgentTaskRequest(BaseModel):
+    document_id: str = Field(min_length=1, max_length=36)
+    task: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("document_id", "task")
+    @classmethod
+    def values_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("This value cannot be blank.")
+        return normalized
+
+
+class AgentToolTrace(BaseModel):
+    step: int
+    tool_name: str
+    result_count: int
+
+
+class AgentTaskResponse(BaseModel):
+    answer: str
+    sources: list[SourceCitation]
+    trace: list[AgentToolTrace]

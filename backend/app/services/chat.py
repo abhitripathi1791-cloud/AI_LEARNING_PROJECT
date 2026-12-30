@@ -7,6 +7,10 @@ from typing import Protocol
 from openai import OpenAI, OpenAIError
 
 from backend.app.api.schemas import ChatMessage
+from backend.app.core.settings import (
+    OPENAI_MAX_RETRIES,
+    OPENAI_REQUEST_TIMEOUT_SECONDS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +57,11 @@ class OpenAIChatService:
                 {"role": message.role, "content": message.content}
                 for message in messages
             )
-            with OpenAI(api_key=api_key) as client:
+            with OpenAI(
+                api_key=api_key,
+                timeout=OPENAI_REQUEST_TIMEOUT_SECONDS,
+                max_retries=OPENAI_MAX_RETRIES,
+            ) as client:
                 completion = client.chat.completions.create(
                     model=model,
                     messages=provider_messages,

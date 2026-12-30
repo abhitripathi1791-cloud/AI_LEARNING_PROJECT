@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
+from backend.app.api.agents import router as agents_router
 from backend.app.api.documents import router as documents_router
 from backend.app.api.router import router
 
@@ -18,3 +19,4 @@ app = FastAPI(
 )
 app.include_router(router)
 app.include_router(documents_router)
+app.include_router(agents_router)

@@ -92,25 +92,13 @@ class RagService:
     def delete_document(self, document_id: str) -> bool:
         return self._document_store.delete_document(document_id)
 
+    def document_exists(self, document_id: str) -> bool:
+        return self._document_store.get_document(document_id) is not None
+
     def answer_question(
         self, document_id: str, question: str
     ) -> DocumentAnswer:
-        document = self._document_store.get_document(document_id)
-        if document is None:
-            raise DocumentNotFoundError(document_id)
-
-        question_embeddings = self._embedding_service.embed([question])
-        if len(question_embeddings) != 1:
-            raise EmbeddingProviderError(
-                "The embedding service returned an unexpected result."
-            )
-        question_embedding = question_embeddings[0]
-        matches = self._document_store.search(
-            document_id,
-            question_embedding,
-            limit=RETRIEVAL_COUNT,
-        )
-        sources = [match for match in matches if match.score >= MIN_SIMILARITY_SCORE]
+        sources = self.retrieve_chunks(document_id, question)
         if not sources:
             return DocumentAnswer(
                 "I could not find relevant information in this document.",
@@ -136,6 +124,32 @@ class RagService:
             len(sources),
         )
         return DocumentAnswer(answer, sources)
+
+    def retrieve_chunks(
+        self,
+        document_id: str,
+        query: str,
+        limit: int = RETRIEVAL_COUNT,
+        min_similarity_score: float | None = MIN_SIMILARITY_SCORE,
+    ) -> list[RetrievedChunk]:
+        document = self._document_store.get_document(document_id)
+        if document is None:
+            raise DocumentNotFoundError(document_id)
+
+        query_embeddings = self._embedding_service.embed([query])
+        if len(query_embeddings) != 1:
+            raise EmbeddingProviderError(
+                "The embedding service returned an unexpected result."
+            )
+        query_embedding = query_embeddings[0]
+        matches = self._document_store.search(
+            document_id,
+            query_embedding,
+            limit=limit,
+        )
+        if min_similarity_score is None:
+            return matches
+        return [match for match in matches if match.score >= min_similarity_score]
 
 
 def split_text(

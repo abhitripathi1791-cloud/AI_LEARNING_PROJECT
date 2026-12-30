@@ -124,6 +124,51 @@ if documents:
                         )
                         st.text(source["excerpt"])
 
+    st.subheader("Document research agent")
+    st.caption(
+        "The agent can search this document with a read-only tool "
+        "and summarize the evidence."
+    )
+    with st.form("document-agent-form"):
+        agent_task = st.text_area(
+            "What should the agent find or summarize?",
+            max_chars=1000,
+            placeholder="Summarize the main points about ...",
+        )
+        agent_submitted = st.form_submit_button("Run agent")
+
+    if agent_submitted:
+        if not agent_task.strip():
+            st.error("Enter a task for the agent.")
+        else:
+            try:
+                agent_response = requests.post(
+                    f"{api_base_url}/agent/tasks",
+                    json={
+                        "document_id": selected_document["document_id"],
+                        "task": agent_task,
+                    },
+                    timeout=120,
+                )
+                agent_response.raise_for_status()
+                agent_result = agent_response.json()
+            except requests.RequestException as error:
+                _show_request_error("Document agent task failed", error)
+            else:
+                st.markdown(agent_result["answer"])
+                with st.expander("Agent activity and sources"):
+                    for step in agent_result["trace"]:
+                        st.write(
+                            f"Step {step['step']}: {step['tool_name']} "
+                            f"found {step['result_count']} passage(s)"
+                        )
+                    for source in agent_result["sources"]:
+                        st.markdown(
+                            f"{source['reference']} **{source['filename']}** "
+                            f"(chunk {source['chunk_index'] + 1})"
+                        )
+                        st.text(source["excerpt"])
+
     confirm_delete = st.checkbox(
         f"Confirm permanent deletion of {selected_document['filename']}"
     )

@@ -115,20 +115,20 @@ with relevant source citations and no access to another user's documents.
 
 ### Phase 3 — Bounded AI agents
 
-1. Define one practical task, such as “search my uploaded documents and
-   summarize the relevant sections.”
-2. Give the agent a short list of explicitly allowed, typed tools; initially
-   tools should be read-only and call existing application services.
-3. Validate tool inputs and outputs, cap steps/time/tokens, and record a
-   trace of tool calls for debugging.
-4. Require confirmation before any future tool that changes data or has
-   external side effects.
-5. Show the final answer and a concise activity trace in the UI.
-6. Test allowed, invalid, repeated, and failed tool calls without relying on
-   nondeterministic live model output.
+1. Define a bounded task: research and summarize one user-selected document.
+2. Provide one explicitly allowed typed tool, `search_document`, which calls
+   the existing scoped retrieval service and is read-only.
+3. Validate tool arguments, bind searches to the selected document, and cap
+   searches, output tokens, and retrieved passages.
+4. Treat retrieved text as untrusted data; do not provide shell, arbitrary
+   network, or write tools.
+5. Return citations and a concise tool activity trace to Streamlit.
+6. Test allowed, invalid, repeated, and failed tool calls using a fake model
+   client rather than nondeterministic live output.
 
-**Exit check:** the agent completes the defined task using only allowed tools
-and stops safely when limits or errors are reached.
+**Exit check:** the agent completes the task using only the scoped read-only
+search tool, cites returned passages, and stops safely at the configured
+tool-call limit or when validation/provider errors occur.
 
 ### Phase 4 — Demonstrative machine learning
 

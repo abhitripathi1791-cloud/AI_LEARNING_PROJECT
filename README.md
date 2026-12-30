@@ -5,10 +5,10 @@ The planned features are an AI chatbot, document upload and RAG, bounded AI
 agents, a machine-learning demo, multimodal input, and a FastAPI + Streamlit
 application that can be containerized and deployed.
 
-The project is being built incrementally. The starter includes an
-OpenAI-powered chatbot and document Q&A using retrieval-augmented generation
-(RAG). Later milestones will add bounded agents, machine learning, and
-multimodal input.
+The project is being built incrementally. It includes an OpenAI-powered
+chatbot, document Q&A using retrieval-augmented generation (RAG), and a
+bounded document research agent. Later milestones will add machine learning
+and multimodal input.
 
 See [AI_LEARNING_PROJECT_PLAN.md](AI_LEARNING_PROJECT_PLAN.md) for the full
 architecture, milestones, and definition of done.
@@ -84,6 +84,15 @@ model to answer using those excerpts, with numbered source references.
 - `GET /documents` lists indexed documents.
 - `POST /documents/{document_id}/questions` asks about one document.
 - `DELETE /documents/{document_id}` removes a document and its index.
+- `POST /agent/tasks` asks a bounded agent to research a selected document,
+  summarize evidence, and return source references plus its read-only tool
+  trace.
+
+The document agent has one allowlisted tool (`search_document`), can make at
+most three searches, and cannot choose a different document or access shell,
+network, or write tools. Retrieved document text is treated as untrusted
+content. Agent runs call the configured OpenAI chat model and embeddings API.
+OpenAI requests use a 15-second timeout with automatic SDK retries disabled.
 
 For local runs, the SQLite index is `data/rag.sqlite3` and original uploads are
 in `data/uploads/`; both are ignored by Git. Docker Compose stores them in its
@@ -136,7 +145,7 @@ pytest
 - [x] Health endpoint test
 - [x] OpenAI-backed chatbot and model provider integration
 - [x] TXT/Markdown document upload, local vector search, and cited RAG answers
-- [ ] Bounded AI agents
+- [x] Bounded document research agent with read-only search, citations, and activity trace
 - [ ] Machine-learning demonstration
 - [ ] Multimodal input
 - [ ] Deployment and portfolio polish
